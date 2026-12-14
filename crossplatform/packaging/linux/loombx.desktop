@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LoomBx
+GenericName=Local Radial Utility & Desktop Suite
+Comment=Context-aware radial file tools, Dynamic Island HUD, and modular system utilities (100% local)
+Exec=loombx
+Icon=loombx
+Terminal=false
+Categories=Utility;System;AudioVideo;Graphics;
+Keywords=radial;ring;utility;telemetry;clipboard;window;tidy;local;
+StartupNotify=true
