@@ -59,9 +59,10 @@ Grab the latest release from [GitHub Releases](https://github.com/Swight5/LoomBx
 | OS & Architecture | Artifact | Notes |
 | :--- | :--- | :--- |
 | **macOS Universal** (`arm64` + `x86_64`) | `LoomBx-1.0.0-macos-universal.dmg` / `.zip` | Drag `LoomBx.app` into `/Applications` (macOS 14+) |
-| **Windows x64** (`x86_64`) | `LoomBx-1.0.0-windows-x64.zip` | Portable `LoomBx.exe` + `install-windows.ps1` |
-| **Linux x86_64** | `LoomBx-1.0.0-linux-x86_64.tar.gz` | Standalone ELF64 `loombx` + `.desktop` + `install-linux.sh` |
-| **Linux ARM64** (`aarch64`) | `LoomBx-1.0.0-linux-arm64.tar.gz` | Standalone ELF64 `loombx` + `.desktop` + `install-linux.sh` |
+| **Windows x64** (`x86_64`) | `LoomBx-1.0.0-windows-x64.zip` | Native zero-dep `LoomBx.exe` + `install-windows.ps1` |
+| **Windows ARM64** (`aarch64`) | `LoomBx-1.0.0-windows-arm64.zip` | Native ARM64 `LoomBx.exe` + `install-windows.ps1` |
+| **Linux x86_64** | `LoomBx-1.0.0-linux-x86_64.tar.gz` | Static ELF64 `loombx` + `.desktop` + `install-linux.sh` |
+| **Linux ARM64** (`aarch64`) | `LoomBx-1.0.0-linux-arm64.tar.gz` | Static ELF64 `loombx` + `.desktop` + `install-linux.sh` |
 
 Verify downloads against `SHA256SUMS.txt` included in the release.
 

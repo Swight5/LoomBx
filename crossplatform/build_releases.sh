@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export PATH="/opt/homebrew/bin:$PATH"
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
 ROOT="/Users/chucklee/.gemini/antigravity/scratch/LoomBx"
 CP_DIR="$ROOT/crossplatform"
 ASSETS_DIR="$ROOT/assets"
@@ -10,49 +10,34 @@ RELEASE_DIR="$ROOT/dist/releases"
 
 mkdir -p "$STAGE_DIR" "$RELEASE_DIR"
 
-echo "==> [1/5] Generating embedded base64 LoomBx icon module..."
-python3 - << 'PY'
-import base64, pathlib
-png = pathlib.Path("/Users/chucklee/.gemini/antigravity/scratch/LoomBx/assets/linux/loombx-128.png").read_bytes()
-b64 = base64.b64encode(png).decode("ascii")
-out = pathlib.Path("/Users/chucklee/.gemini/antigravity/scratch/LoomBx/crossplatform/src/ui/icon_data.ts")
-out.write_text(f'export const LOOMBX_ICON_DATA_URI = "data:image/png;base64,{b64}";\n')
-print("Wrote icon_data.ts:", len(b64), "bytes base64")
-PY
-
+echo "==> [1/4] Preparing embedded Liquid Glass UI & LoomBx icon..."
+cp "$ASSETS_DIR/linux/loombx-128.png" "$CP_DIR/icon_128.png"
 cd "$CP_DIR"
-echo "==> [2/5] Type-checking TypeScript sources with deno check..."
-deno check src/main.ts
+deno eval '
+import { renderAppHTML } from "./src/ui/app_bundle.ts";
+const html = renderAppHTML("__LOOMBX_TOKEN__", "__LOOMBX_ICON__");
+await Deno.writeTextFile("ui_template.html", html);
+console.log("Wrote ui_template.html:", html.length, "bytes");
+'
 
-PERMS=(
-    --allow-read
-    --allow-write
-    --allow-env
-    --allow-sys
-    --allow-run
-    --allow-net=127.0.0.1
-    --no-remote
-)
+echo "==> [2/4] Cross-compiling native Go Windows releases (x64 & ARM64, GUI subsystem)..."
+for ARCH_PAIR in "x64:amd64" "arm64:arm64"; do
+    LABEL="${ARCH_PAIR%%:*}"
+    GOARCH_VAL="${ARCH_PAIR##*:}"
+    WIN_DIR="$STAGE_DIR/LoomBx-1.0.0-windows-${LABEL}"
+    rm -rf "$WIN_DIR"
+    mkdir -p "$WIN_DIR"
 
-echo "==> [3/5] Cross-compiling Windows x86_64 release (PE32+, --no-terminal, embedded .ico)..."
-WIN_X64_DIR="$STAGE_DIR/LoomBx-1.0.0-windows-x64"
-rm -rf "$WIN_X64_DIR"
-mkdir -p "$WIN_X64_DIR"
-deno compile "${PERMS[@]}" \
-    --target x86_64-pc-windows-msvc \
-    --no-terminal \
-    --icon "$ASSETS_DIR/LoomBx.ico" \
-    --app-name LoomBx \
-    --output "$WIN_X64_DIR/LoomBx.exe" \
-    src/main.ts
+    CGO_ENABLED=0 GOOS=windows GOARCH="$GOARCH_VAL" \
+      go build -trimpath -ldflags="-s -w -H=windowsgui" -o "$WIN_DIR/LoomBx.exe" .
 
-cp "$ASSETS_DIR/LoomBx.ico" "$WIN_X64_DIR/LoomBx.ico"
-cp "$CP_DIR/packaging/windows/install-windows.ps1" "$WIN_X64_DIR/"
-cat > "$WIN_X64_DIR/README-Windows.txt" << 'TXT'
-LoomBx 1.0.0 for Windows (x86_64)
+    cp "$ASSETS_DIR/LoomBx.ico" "$WIN_DIR/LoomBx.ico"
+    cp "$CP_DIR/packaging/windows/install-windows.ps1" "$WIN_DIR/"
+    cat > "$WIN_DIR/README-Windows.txt" << TXT
+LoomBx 1.0.0 for Windows (${LABEL})
 =================================
 100% Local Radial Utility, Dynamic Island HUD, and Modular Desktop Suite.
-Compiled with loopback-only runtime permissions (--allow-net=127.0.0.1).
+Native zero-dependency executable bound strictly to loopback 127.0.0.1.
 
 Quick Start:
 - Double-click LoomBx.exe to launch immediately (portable, zero installation).
@@ -60,22 +45,20 @@ Quick Start:
   Desktop, and File Explorer "Send To" shortcuts.
 TXT
 
-rm -f "$RELEASE_DIR/LoomBx-1.0.0-windows-x64.zip"
-(cd "$STAGE_DIR" && zip -qr "$RELEASE_DIR/LoomBx-1.0.0-windows-x64.zip" "LoomBx-1.0.0-windows-x64")
+    rm -f "$RELEASE_DIR/LoomBx-1.0.0-windows-${LABEL}.zip"
+    (cd "$STAGE_DIR" && zip -qr "$RELEASE_DIR/LoomBx-1.0.0-windows-${LABEL}.zip" "LoomBx-1.0.0-windows-${LABEL}")
+done
 
-echo "==> [4/5] Cross-compiling Linux x86_64 & ARM64 releases (ELF64)..."
-for ARCH_PAIR in "x86_64:x86_64-unknown-linux-gnu" "arm64:aarch64-unknown-linux-gnu"; do
+echo "==> [3/4] Cross-compiling native Go Linux releases (x86_64 & ARM64, static ELF64)..."
+for ARCH_PAIR in "x86_64:amd64" "arm64:arm64"; do
     LABEL="${ARCH_PAIR%%:*}"
-    TARGET="${ARCH_PAIR##*:}"
+    GOARCH_VAL="${ARCH_PAIR##*:}"
     LIN_DIR="$STAGE_DIR/LoomBx-1.0.0-linux-${LABEL}"
     rm -rf "$LIN_DIR"
     mkdir -p "$LIN_DIR/icons"
 
-    deno compile "${PERMS[@]}" \
-        --target "$TARGET" \
-        --app-name LoomBx \
-        --output "$LIN_DIR/loombx" \
-        src/main.ts
+    CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH_VAL" \
+      go build -trimpath -ldflags="-s -w" -o "$LIN_DIR/loombx" .
 
     chmod +x "$LIN_DIR/loombx"
     cp "$ASSETS_DIR/linux/"*.png "$LIN_DIR/icons/"
@@ -87,7 +70,7 @@ for ARCH_PAIR in "x86_64:x86_64-unknown-linux-gnu" "arm64:aarch64-unknown-linux-
 LoomBx 1.0.0 for Linux (${LABEL})
 =================================
 100% Local Radial Utility, Dynamic Island HUD, and Modular Desktop Suite.
-Compiled with loopback-only runtime permissions (--allow-net=127.0.0.1).
+Native static zero-dependency binary bound strictly to loopback 127.0.0.1.
 
 Quick Start:
   ./loombx                # Run immediately (portable)
@@ -95,16 +78,20 @@ Quick Start:
 
 Optional Linux native desktop enhancers (auto-detected if installed):
   playerctl (MPRIS media), wpctl/pactl (PipeWire/PulseAudio), wl-clipboard/xclip,
-  wmctrl (X11 window snap), ffmpeg (local video/WebP transcoding).
+  wmctrl (X11 window snap), ffmpeg (local media transcoding).
 TXT
 
     rm -f "$RELEASE_DIR/LoomBx-1.0.0-linux-${LABEL}.tar.gz"
     tar -czf "$RELEASE_DIR/LoomBx-1.0.0-linux-${LABEL}.tar.gz" -C "$STAGE_DIR" "LoomBx-1.0.0-linux-${LABEL}"
 done
 
-echo "==> [5/5] Verifying built cross-platform binaries..."
-file "$WIN_X64_DIR/LoomBx.exe" \
+echo "==> [4/4] Verifying all native binaries & updating SHA256SUMS.txt..."
+file "$STAGE_DIR/LoomBx-1.0.0-windows-x64/LoomBx.exe" \
+     "$STAGE_DIR/LoomBx-1.0.0-windows-arm64/LoomBx.exe" \
      "$STAGE_DIR/LoomBx-1.0.0-linux-x86_64/loombx" \
      "$STAGE_DIR/LoomBx-1.0.0-linux-arm64/loombx"
 
+cd "$RELEASE_DIR"
+shasum -a 256 LoomBx-1.0.0-* > SHA256SUMS.txt
 ls -lh "$RELEASE_DIR"
+cat SHA256SUMS.txt
